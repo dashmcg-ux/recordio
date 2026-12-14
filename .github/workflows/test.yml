@@ -1,0 +1,36 @@
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install with the real installer
+        run: bash install.sh --no-start
+      - name: Unit tests
+        run: ~/.local/share/recordio/venv/bin/python -m unittest discover tests -v
+      - name: Play a pretend record through a real sound server
+        run: |
+          sudo apt-get install -y pulseaudio
+          pulseaudio --daemonize=yes --exit-idle-time=-1 -n \
+            --load=module-native-protocol-unix
+          PYTHONPATH=. timeout 120 ~/.local/share/recordio/venv/bin/python tests/linux_sound_server.py
+      - name: Tray support loads
+        run: |
+          sudo apt-get install -y xvfb
+          xvfb-run -a ~/.local/share/recordio/venv/bin/python -c \
+            "import pystray; print(pystray.Icon.__module__); assert 'appindicator' in pystray.Icon.__module__"
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install with the real installer
+        run: .\install.cmd --no-start
+      - name: Unit tests
+        run: '& "$env:LOCALAPPDATA\Recordio\venv\Scripts\python.exe" -m unittest discover tests -v'
